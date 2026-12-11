@@ -8,6 +8,11 @@ on:
       - kafka-manager/kafka-manager-dev.yaml
       - .github/workflows/deploy-kafka-manager.yaml
   workflow_dispatch:
+  # Planlagt deploy hverdager kl. 06 norsk tid, så sårbarhetsfikser i nye kafka-manager-releaser rulles ut uten manuell bump.
+  # Uendret release-tag gir uendret spec, og da ruller naiserator ikke ut noen ny pod.
+  schedule:
+    - cron: '0 6 * * 1-5'
+      timezone: 'Europe/Oslo'
 
 # Minste privilegium: toppnivået nullstiller alle token-rettigheter, hver jobb deklarerer eksplisitt det den trenger.
 permissions: {}
@@ -23,9 +28,27 @@ jobs:
         uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
+      # Upstream lager en GitHub-release per image, med image-taggen (byggetidspunkt-sha) som release-tag.
+      # Sorterer på tag i stedet for releases/latest, som følger publiseringstid og kan peke på en eldre commit
+      # når to bygg går samtidig.
+      - name: Find latest kafka-manager release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag_regex='^[0-9]{4}[.][0-9]{2}[.][0-9]{2}-[0-9]{2}[.][0-9]{2}-[0-9a-f]{7}$'
+          tag=$(gh api 'repos/navikt/kafka-manager/releases?per_page=30' \
+            --jq "[.[] | select((.draft or .prerelease) | not) | .tag_name | select(test(\"$tag_regex\"))] | sort | last // empty")
+          if [[ ! "$tag" =~ $tag_regex ]]; then
+            echo "::error::Uventet release-tag i navikt/kafka-manager: $tag"
+            exit 1
+          fi
+          echo "image=europe-north1-docker.pkg.dev/nais-management-233d/poao/kafka-manager:$tag" >> "$GITHUB_OUTPUT"
       - name: Deploy to dev
         uses: nais/deploy/actions/deploy@master
         env:
           CLUSTER: dev-gcp
           RESOURCE: kafka-manager/kafka-manager-dev.yaml
+          IMAGE: ${{ steps.release.outputs.image }}
           PRINT_PAYLOAD: true
