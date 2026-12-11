@@ -12,6 +12,10 @@ on:
 # Minste privilegium: toppnivået nullstiller alle token-rettigheter, hver jobb deklarerer eksplisitt det den trenger.
 permissions: {}
 
+concurrency:
+  group: deploy-kafka
+  cancel-in-progress: false
+
 jobs:
   setup-matrix:
     runs-on: ubuntu-latest
@@ -35,7 +39,11 @@ jobs:
           FRA_SHA: ${{ github.event.before }}
           TIL_SHA: ${{ github.sha }}
         run: |
-          MATRIX=$(git diff-tree --diff-filter=d --no-commit-id --name-only -r "$FRA_SHA" "$TIL_SHA" | grep kafka/ | cut -d '/' -f 2 | sort -u | paste -d',' -s )
+          MATRIX=$(git diff-tree --diff-filter=d --no-commit-id --name-only -r "$FRA_SHA" "$TIL_SHA" \
+            | awk -F/ '$1 == "kafka" && NF >= 3 { print $2 }' \
+            | sort -u \
+            | while IFS= read -r topic; do [ -f "kafka/$topic/topic.yaml" ] && printf '%s\n' "$topic"; done \
+            | paste -d',' -s -)
           echo "Matrix is $MATRIX"
           if [[ -z "${MATRIX// }" ]]; then
             echo "Empty matrix"

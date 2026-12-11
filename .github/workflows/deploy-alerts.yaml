@@ -11,13 +11,21 @@ on:
 # Minste privilegium: toppnivået nullstiller alle token-rettigheter, hver jobb deklarerer eksplisitt det den trenger.
 permissions: {}
 
+concurrency:
+  group: deploy-alerts
+  cancel-in-progress: false
+
 jobs:
   deploy-dev:
     name: Deploy to dev
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        cluster: [ dev-gcp, dev-fss ]
+        include:
+          - cluster: dev-gcp
+            k8s_cluster_name: dev
+          - cluster: dev-fss
+            k8s_cluster_name: dev-fss
     permissions:
       contents: read
       id-token: write
@@ -31,7 +39,7 @@ jobs:
         env:
           CLUSTER: ${{ matrix.cluster }}
           RESOURCE: alerts/felles-alerts.yaml
-          VAR: k8s_cluster_name=dev
+          VAR: k8s_cluster_name=${{ matrix.k8s_cluster_name }}
           VARS: alerts/.nais/vars.yaml
           PRINT_PAYLOAD: true
 
@@ -40,7 +48,11 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        cluster: [ prod-gcp, prod-fss ]
+        include:
+          - cluster: prod-gcp
+            k8s_cluster_name: prod
+          - cluster: prod-fss
+            k8s_cluster_name: prod-fss
     permissions:
       contents: read
       id-token: write
@@ -54,6 +66,6 @@ jobs:
         env:
           CLUSTER: ${{ matrix.cluster }}
           RESOURCE: alerts/felles-alerts.yaml
-          VAR: k8s_cluster_name=prod
+          VAR: k8s_cluster_name=${{ matrix.k8s_cluster_name }}
           VARS: alerts/.nais/vars.yaml
           PRINT_PAYLOAD: true
