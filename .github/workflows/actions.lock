@@ -21,6 +21,6 @@ dependencies:
         repo_id: 197814629
     'nais/deploy@master':
         ref: 'master'
-        commit: 'sha1-1de80da70ad26556ecdc5964a8b7ec3bbed98120'
+        commit: 'sha1-92b98b553310e3c9b581006f6c5fa969efd3d3e0'
         owner_id: 29488289
         repo_id: 166402203
